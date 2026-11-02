@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+users.json
+players.json
