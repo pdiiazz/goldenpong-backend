@@ -4,42 +4,53 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class Player {
 
-    // Default constructor: needed so that Gson and Jackson can create instances
+    // Default constructor for Gson
     public Player() {
     }
 
-    // Constructor
+    // Main Constructor
     public Player(String name, String password_hash) {
         this.name = name;
         this.password_hash = password_hash;
+        this.active = true;
     }
 
     // Class variables
     private Integer id;
     private String name;
     private String password_hash;
+    private Boolean active;
     private Integer games_won = 0;
     private Integer games_lost = 0;
     private Integer total_points = 0;
 
-    // Getters and Setters
+    // Getters
     public Integer getId() {
         return id;
-    }
-
-    public void setId(Integer id) {
-        this.id = id;
     }
 
     public String getName() {
         return name;
     }
 
+    public Boolean getActive() {
+        return active;
+    }
+
+    // Setters
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
     public void setName(String name) {
         this.name = name;
     }
 
-    // @JsonProperty keeps the same field name as in users.json (Gson uses the fields)
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    // @JsonProperty keeps the same field name as in users.json
     @JsonProperty("password_hash")
     public String getPasswordHash() {
         return password_hash;

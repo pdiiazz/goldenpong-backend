@@ -19,12 +19,13 @@ public class PlayerRequest {
         return name;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public String getPassword() {
         return password;
+    }
+
+    // Setters
+    public void setName(String name) {
+        this.name = name;
     }
 
     public void setPassword(String password) {

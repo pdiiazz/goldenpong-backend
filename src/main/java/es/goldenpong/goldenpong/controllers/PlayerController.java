@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+// REST Controller for players
 @RestController
 @RequestMapping("/api/players")
 public class PlayerController {
@@ -88,7 +89,8 @@ public class PlayerController {
                 player.getName(),
                 player.getGamesWon(),
                 player.getGamesLost(),
-                player.getTotalPoints()
+                player.getTotalPoints(),
+                player.getActive()
         );
     }
 }

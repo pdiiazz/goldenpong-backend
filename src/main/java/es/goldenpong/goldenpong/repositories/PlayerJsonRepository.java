@@ -6,6 +6,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import es.goldenpong.goldenpong.models.Player;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
 import java.io.File;
@@ -20,18 +21,21 @@ import java.util.Optional;
 
 @Repository
 public class PlayerJsonRepository {
-    private final Gson gson = new Gson();
-    private final File file = new File("players.json");
+    // Class Variables
+    private final Gson gson = new Gson(); // Serializer
+    private final File file; // File
 
-    private final Type listType = new TypeToken<ArrayList<Player>>(){}.getType();
-    public static Integer ids = 0;
-    private List<Player> players = new ArrayList<>();
+    private final Type listType = new TypeToken<ArrayList<Player>>(){}.getType(); // Necessary to deserialize
+    public static Integer ids = 0; // Dynamic ID, belongs to the Class
+    private List<Player> players = new ArrayList<>(); // List of players
 
-    // Init settings: runs only when the repository is created (Spring bean or manual new)
-    public PlayerJsonRepository() {
+    // Init settings, runs only when the repository is created.
+    public PlayerJsonRepository(@Value("${goldenpong.players-file:players.json}") String filePath) {
+        this.file = new File(filePath);
         init();
     }
 
+    // Methods
     public void init() {
         // File creations
         try {
@@ -45,10 +49,14 @@ public class PlayerJsonRepository {
         // Load the already saved players and calculate the next id
         players = readPlayers();
         for (Player p : players) {
-            if (p.getId() != null && p.getId() > ids) {
+            if (p != null && p.getId() != null && p.getId() > ids) {
                 ids = p.getId();
             }
         }
+    }
+
+    private boolean isActive(Player player) {
+        return player != null && !Boolean.FALSE.equals(player.getActive());
     }
 
     // Read: returns the players from the file (empty file or no array yet = empty list)
@@ -63,7 +71,7 @@ public class PlayerJsonRepository {
                 return new ArrayList<>();
             }
 
-            // A single object instead of an array: treated as a list with one player
+            // A single object instead of an array treated as a list with one player
             if (!element.isJsonArray()) {
                 Player single = gson.fromJson(element, Player.class);
                 List<Player> onlyOne = new ArrayList<>();
@@ -102,7 +110,7 @@ public class PlayerJsonRepository {
         } else {
             // If the ID is not repeated
             for (Player p : players) {
-                if (player.getId().equals(p.getId())) {
+                if (p != null && player.getId().equals(p.getId())) {
                     throw new IllegalArgumentException("Ya existe un jugador con el ID: " + player.getId());
                 }
             }
@@ -111,24 +119,47 @@ public class PlayerJsonRepository {
             }
         }
 
+        // The name must be unique too (a new player never matches an existing id)
+        checkNameNotTaken(player, players, null);
+
         // Add a new player
         players.add(player);
         writePlayers();
         return player;
     }
 
+    // Throws IllegalArgumentException when another player already uses that name.
+    private void checkNameNotTaken(Player player, List<Player> existing, Integer idToSkip) {
+        if (player.getName() == null) {
+            return;
+        }
+        for (Player p : existing) {
+            if (!isActive(p)) {
+                continue;
+            }
+            if (idToSkip != null && idToSkip.equals(p.getId())) {
+                continue;
+            }
+            if (player.getName().equals(p.getName())) {
+                throw new IllegalArgumentException("Ya existe un jugador con el nickname: " + player.getName());
+            }
+        }
+    }
+
     // Find all: returns every player saved in the file
     public List<Player> findAll() {
         // Always start from the latest data saved in the file
         players = readPlayers();
-        return players;
+        return players.stream()
+                .filter(this::isActive)
+                .toList();
     }
 
     // Find by id: empty Optional when the player does not exist
     public Optional<Player> findById(Integer id) {
         players = readPlayers();
         return players.stream()
-                .filter(p -> id != null && id.equals(p.getId()))
+                .filter(p -> id != null && id.equals(p.getId()) && isActive(p))
                 .findFirst();
     }
 
@@ -141,8 +172,11 @@ public class PlayerJsonRepository {
         // Always start from the latest data saved in the file
         players = readPlayers();
 
+        // The name cannot be the one of another player
+        checkNameNotTaken(player, players, player.getId());
+
         for (int i = 0; i < players.size(); i++) {
-            if (player.getId().equals(players.get(i).getId())) {
+            if (isActive(players.get(i)) && player.getId().equals(players.get(i).getId())) {
                 players.set(i, player);
                 writePlayers();
                 return player;
@@ -154,15 +188,18 @@ public class PlayerJsonRepository {
 
     // Delete by id
     public void deleteById(Integer id) {
-        // Always start from the latest data saved in the file
         players = readPlayers();
 
-        boolean removed = players.removeIf(p -> id != null && id.equals(p.getId()));
-        if (!removed) {
+        Optional<Player> target = players.stream()
+                .filter(p -> id != null && id.equals(p.getId()) && isActive(p))
+                .findFirst();
+
+        if (target.isEmpty()) {
             throw new NoSuchElementException("No existe ningún jugador con el ID: " + id);
         }
 
+        target.get().setActive(false);
+
         writePlayers();
     }
-
 }

@@ -9,13 +9,15 @@ import java.util.Optional;
 
 @Service
 public class PlayerService {
-
+    // Class Variables (Repository)
     private final PlayerJsonRepository repository;
 
+    // Constructors
     public PlayerService(PlayerJsonRepository repository) {
         this.repository = repository;
     }
 
+    // Methods
     public Player savePlayer(Player player) {
         return repository.save(player);
     }
