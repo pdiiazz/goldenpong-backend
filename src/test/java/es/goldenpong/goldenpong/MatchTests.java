@@ -92,18 +92,32 @@ class MatchTests {
     }
 
     @Test
-    void saveWithATieOnlyAddsPoints() {
-        matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 7));
+    void saveRejectsScoresThatDoNotEndTheGame() {
+        assertThrows(IllegalArgumentException.class,
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 7)));
+        assertThrows(IllegalArgumentException.class,
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 10, 5)));
+        assertThrows(IllegalArgumentException.class,
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 11, 10)));
+        assertThrows(IllegalArgumentException.class,
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, -1, 11)));
+
+        assertTrue(matchService.getMatches().isEmpty(), "no match must be stored");
+        assertEquals(0, playerService.getPlayer(alphaId).orElseThrow().getTotalPoints());
+        assertEquals(0, playerService.getPlayer(betaId).orElseThrow().getTotalPoints());
+    }
+
+    @Test
+    void saveAcceptsWinByTwo() {
+        matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 12, 10));
 
         Player alpha = playerService.getPlayer(alphaId).orElseThrow();
         Player beta = playerService.getPlayer(betaId).orElseThrow();
 
-        assertEquals(0, alpha.getGamesWon());
-        assertEquals(0, alpha.getGamesLost());
-        assertEquals(7, alpha.getTotalPoints());
-        assertEquals(0, beta.getGamesWon());
-        assertEquals(0, beta.getGamesLost());
-        assertEquals(7, beta.getTotalPoints());
+        assertEquals(1, alpha.getGamesWon());
+        assertEquals(12, alpha.getTotalPoints());
+        assertEquals(1, beta.getGamesLost());
+        assertEquals(10, beta.getTotalPoints());
     }
 
     @Test
@@ -185,6 +199,17 @@ class MatchTests {
                         .content(matchJson(alphaId, 999, 11, 7)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("999")));
+
+        assertTrue(matchService.getMatches().isEmpty(), "the match must not be stored");
+    }
+
+    @Test
+    void postWithUnfinishedScoreAnswersBadRequest() throws Exception {
+        mockMvc.perform(post("/api/matches")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(matchJson(alphaId, betaId, 11, 10)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("diferencia")));
 
         assertTrue(matchService.getMatches().isEmpty(), "the match must not be stored");
     }
