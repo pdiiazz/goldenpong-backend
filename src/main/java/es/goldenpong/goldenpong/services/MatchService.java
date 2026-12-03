@@ -94,7 +94,7 @@ public class MatchService {
 
         int winner = Math.max(match.getPoints1(), match.getPoints2());
         int loser = Math.min(match.getPoints1(), match.getPoints2());
-        if (winner < WINNING_POINTS || winner - loser < MIN_WIN_MARGIN) {
+        if (winner < WINNING_POINTS || winner - loser < MIN_WIN_MARGIN || (winner > WINNING_POINTS && winner - loser != MIN_WIN_MARGIN)){
             throw new IllegalArgumentException("La partida debe ganarse a " + WINNING_POINTS
                     + " puntos con diferencia mínima de " + MIN_WIN_MARGIN);
         }
