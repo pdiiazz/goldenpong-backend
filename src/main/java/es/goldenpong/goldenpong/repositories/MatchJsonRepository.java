@@ -6,6 +6,8 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import es.goldenpong.goldenpong.models.Match;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
@@ -14,6 +16,9 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -21,6 +26,8 @@ import java.util.Optional;
 
 @Repository
 public class MatchJsonRepository {
+    private static final Logger log = LoggerFactory.getLogger(MatchJsonRepository.class);
+
     // Class Variables
     private final Gson gson = new Gson(); // Serializer
     private final File file; // File
@@ -47,6 +54,7 @@ public class MatchJsonRepository {
         }
 
         // Load the already saved matches and calculate the next id
+        ids = 0;
         matches = readMatches();
         for (Match m : matches) {
             if (m != null && m.getId() != null && m.getId() > ids) {
@@ -59,11 +67,53 @@ public class MatchJsonRepository {
         return match != null && !Boolean.FALSE.equals(match.getActive());
     }
 
+    private boolean isValidMatch(Match match) {
+        return match != null
+                && match.getId() != null
+                && match.getDate() != null && !match.getDate().isBlank()
+                && match.getPlayer1Id() != null
+                && match.getPlayer2Id() != null
+                && match.getPoints1() != null
+                && match.getPoints2() != null;
+    }
+
+    private boolean areValidMatches(List<Match> list) {
+        for (Match match : list) {
+            if (!isValidMatch(match)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<Match> recoverCorruptedFile(String reason) {
+        Path sourcePath = file.toPath();
+        Path backupPath = sourcePath.resolveSibling(file.getName() + ".bak");
+        try {
+            Files.move(sourcePath, backupPath, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new RuntimeException("Error al respaldar el archivo corrupto " + file.getName(), e);
+        }
+
+        ids = 0;
+        matches = new ArrayList<>();
+        writeMatches();
+
+        log.warn("El archivo {} estaba corrupto ({}). Se ha renombrado a {} y se ha creado uno nuevo.",
+                file.getAbsolutePath(), reason, backupPath.toAbsolutePath());
+
+        return new ArrayList<>();
+    }
+
     // Read: returns the matches from the file (empty file or no array yet = empty list)
     private List<Match> readMatches() {
         if (!file.exists() || file.length() == 0) {
             return new ArrayList<>();
         }
+
+        boolean corrupted = false;
+        String reason = null;
+        List<Match> loadedMatches = new ArrayList<>();
 
         try (FileReader reader = new FileReader(file)) {
             JsonElement element = JsonParser.parseReader(reader);
@@ -71,23 +121,42 @@ public class MatchJsonRepository {
                 return new ArrayList<>();
             }
 
-            // A single object instead of an array treated as a list with one match
-            if (!element.isJsonArray()) {
-                Match single = gson.fromJson(element, Match.class);
-                List<Match> onlyOne = new ArrayList<>();
-                if (single != null) {
-                    onlyOne.add(single);
+            if (element.isJsonArray()) {
+                List<Match> existingMatches = gson.fromJson(element, listType);
+                if (existingMatches != null) {
+                    loadedMatches = existingMatches;
                 }
-                return onlyOne;
+            } else if (element.isJsonObject()) {
+                // A single object instead of an array treated as a list with one match
+                Match single = gson.fromJson(element, Match.class);
+                loadedMatches.add(single);
+            } else {
+                corrupted = true;
+                reason = "La raíz del JSON no es un array ni un objeto";
             }
 
-            List<Match> existingMatches = gson.fromJson(element, listType);
-            return existingMatches != null ? existingMatches : new ArrayList<>();
+            if (!corrupted && !areValidMatches(loadedMatches)) {
+                corrupted = true;
+                reason = "Existen registros nulos o con campos obligatorios incompletos";
+            }
+        } catch (JsonParseException e) {
+            corrupted = true;
+            reason = e.getMessage();
         } catch (IOException e) {
             throw new RuntimeException("Error al leer el archivo", e);
-        } catch (JsonParseException e) {
-            throw new RuntimeException("El archivo " + file.getName() + " no tiene un formato JSON válido", e);
         }
+
+        if (corrupted) {
+            return recoverCorruptedFile(reason);
+        }
+
+        for (Match m : loadedMatches) {
+            if (m.getId() > ids) {
+                ids = m.getId();
+            }
+        }
+
+        return loadedMatches;
     }
 
     // Write

@@ -6,6 +6,8 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import es.goldenpong.goldenpong.models.Player;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
@@ -14,6 +16,9 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -21,6 +26,8 @@ import java.util.Optional;
 
 @Repository
 public class PlayerJsonRepository {
+    private static final Logger log = LoggerFactory.getLogger(PlayerJsonRepository.class);
+
     // Class Variables
     private final Gson gson = new Gson(); // Serializer
     private final File file; // File
@@ -47,6 +54,7 @@ public class PlayerJsonRepository {
         }
 
         // Load the already saved players and calculate the next id
+        ids = 0;
         players = readPlayers();
         for (Player p : players) {
             if (p != null && p.getId() != null && p.getId() > ids) {
@@ -59,11 +67,57 @@ public class PlayerJsonRepository {
         return player != null && !Boolean.FALSE.equals(player.getActive());
     }
 
+    private boolean isValidPlayer(Player player) {
+        if (player == null || player.getId() == null || player.getName() == null || player.getName().isBlank()) {
+            return false;
+        }
+        try {
+            player.getGamesWon();
+            player.getGamesLost();
+            player.getTotalPoints();
+            return true;
+        } catch (NullPointerException e) {
+            return false;
+        }
+    }
+
+    private boolean areValidPlayers(List<Player> list) {
+        for (Player player : list) {
+            if (!isValidPlayer(player)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<Player> recoverCorruptedFile(String reason) {
+        Path sourcePath = file.toPath();
+        Path backupPath = sourcePath.resolveSibling(file.getName() + ".bak");
+        try {
+            Files.move(sourcePath, backupPath, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new RuntimeException("Error al respaldar el archivo corrupto " + file.getName(), e);
+        }
+
+        ids = 0;
+        players = new ArrayList<>();
+        writePlayers();
+
+        log.warn("El archivo {} estaba corrupto ({}). Se ha renombrado a {} y se ha creado uno nuevo.",
+                file.getAbsolutePath(), reason, backupPath.toAbsolutePath());
+
+        return new ArrayList<>();
+    }
+
     // Read: returns the players from the file (empty file or no array yet = empty list)
     private List<Player> readPlayers() {
         if (!file.exists() || file.length() == 0) {
             return new ArrayList<>();
         }
+
+        boolean corrupted = false;
+        String reason = null;
+        List<Player> loadedPlayers = new ArrayList<>();
 
         try (FileReader reader = new FileReader(file)) {
             JsonElement element = JsonParser.parseReader(reader);
@@ -71,23 +125,42 @@ public class PlayerJsonRepository {
                 return new ArrayList<>();
             }
 
-            // A single object instead of an array treated as a list with one player
-            if (!element.isJsonArray()) {
-                Player single = gson.fromJson(element, Player.class);
-                List<Player> onlyOne = new ArrayList<>();
-                if (single != null) {
-                    onlyOne.add(single);
+            if (element.isJsonArray()) {
+                List<Player> existingPlayers = gson.fromJson(element, listType);
+                if (existingPlayers != null) {
+                    loadedPlayers = existingPlayers;
                 }
-                return onlyOne;
+            } else if (element.isJsonObject()) {
+                // A single object instead of an array treated as a list with one player
+                Player single = gson.fromJson(element, Player.class);
+                loadedPlayers.add(single);
+            } else {
+                corrupted = true;
+                reason = "La raíz del JSON no es un array ni un objeto";
             }
 
-            List<Player> existingPlayers = gson.fromJson(element, listType);
-            return existingPlayers != null ? existingPlayers : new ArrayList<>();
+            if (!corrupted && !areValidPlayers(loadedPlayers)) {
+                corrupted = true;
+                reason = "Existen registros nulos o con campos obligatorios incompletos";
+            }
+        } catch (JsonParseException e) {
+            corrupted = true;
+            reason = e.getMessage();
         } catch (IOException e) {
             throw new RuntimeException("Error al leer el archivo", e);
-        } catch (JsonParseException e) {
-            throw new RuntimeException("El archivo " + file.getName() + " no tiene un formato JSON válido", e);
         }
+
+        if (corrupted) {
+            return recoverCorruptedFile(reason);
+        }
+
+        for (Player p : loadedPlayers) {
+            if (p.getId() > ids) {
+                ids = p.getId();
+            }
+        }
+
+        return loadedPlayers;
     }
 
     // Write
