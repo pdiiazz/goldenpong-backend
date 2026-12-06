@@ -1,6 +1,7 @@
 package es.goldenpong.goldenpong.controllers;
 
 import es.goldenpong.goldenpong.http.requests.PlayerRequest;
+import es.goldenpong.goldenpong.http.requests.PlayerVerifyRequest;
 import es.goldenpong.goldenpong.http.responses.PlayerResponse;
 import es.goldenpong.goldenpong.models.Player;
 import es.goldenpong.goldenpong.services.PlayerService;
@@ -74,6 +75,22 @@ public class PlayerController {
         } catch (NoSuchElementException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    // Verify password
+    @PostMapping("/{id}/verify")
+    public ResponseEntity<PlayerResponse> verifyPassword(@PathVariable Integer id,
+                                                         @Valid @RequestBody PlayerVerifyRequest request) {
+        Player player = service.getPlayer(id).orElse(null);
+        if (player == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        if (player.getPasswordHash() == null || !player.getPasswordHash().equals(request.getPassword())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        return ResponseEntity.ok(toResponse(player));
     }
 
     // Invalid argument (i.e. duplicate id): 400 Bad Request
