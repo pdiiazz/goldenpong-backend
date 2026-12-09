@@ -2,6 +2,7 @@ package es.goldenpong.goldenpong.controllers;
 
 import es.goldenpong.goldenpong.http.requests.PlayerRequest;
 import es.goldenpong.goldenpong.http.requests.PlayerVerifyRequest;
+import es.goldenpong.goldenpong.http.requests.UpdatePlayerRequest;
 import es.goldenpong.goldenpong.http.responses.PlayerResponse;
 import es.goldenpong.goldenpong.models.Player;
 import es.goldenpong.goldenpong.services.PlayerService;
@@ -52,15 +53,17 @@ public class PlayerController {
     // Update
     @PutMapping("/{id}")
     public ResponseEntity<PlayerResponse> update(@PathVariable Integer id,
-                                                 @Valid @RequestBody PlayerRequest request) {
+                                                 @Valid @RequestBody UpdatePlayerRequest request) {
         Player player = service.getPlayer(id).orElse(null);
         if (player == null) {
             return ResponseEntity.notFound().build();
         }
 
         // Only the data coming from the request is modified: id and statistics are kept
-        player.setName(request.getName());
-        player.setPasswordHash(request.getPassword());
+        player.setName(request.getName().trim());
+        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            player.setPasswordHash(request.getPassword());
+        }
 
         Player updated = service.updatePlayer(player);
         return ResponseEntity.ok(toResponse(updated));
