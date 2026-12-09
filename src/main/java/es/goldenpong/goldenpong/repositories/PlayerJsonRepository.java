@@ -50,7 +50,7 @@ public class PlayerJsonRepository {
                 System.out.println("File created: " + file.getAbsolutePath());
             }
         } catch (IOException e) {
-            throw new RuntimeException("Error de inicialización del archivo", e);
+            throw new RuntimeException("Error initializing file", e);
         }
 
         // Load the already saved players and calculate the next id
@@ -96,14 +96,14 @@ public class PlayerJsonRepository {
         try {
             Files.move(sourcePath, backupPath, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new RuntimeException("Error al respaldar el archivo corrupto " + file.getName(), e);
+            throw new RuntimeException("Error backing up corrupted file " + file.getName(), e);
         }
 
         ids = 0;
         players = new ArrayList<>();
         writePlayers();
 
-        log.warn("El archivo {} estaba corrupto ({}). Se ha renombrado a {} y se ha creado uno nuevo.",
+        log.warn("File {} was corrupted ({}). It has been renamed to {} and a new one was created.",
                 file.getAbsolutePath(), reason, backupPath.toAbsolutePath());
 
         return new ArrayList<>();
@@ -136,18 +136,18 @@ public class PlayerJsonRepository {
                 loadedPlayers.add(single);
             } else {
                 corrupted = true;
-                reason = "La raíz del JSON no es un array ni un objeto";
+                reason = "JSON root is neither an array nor an object";
             }
 
             if (!corrupted && !areValidPlayers(loadedPlayers)) {
                 corrupted = true;
-                reason = "Existen registros nulos o con campos obligatorios incompletos";
+                reason = "Found null records or records with missing required fields";
             }
         } catch (JsonParseException e) {
             corrupted = true;
             reason = e.getMessage();
         } catch (IOException e) {
-            throw new RuntimeException("Error al leer el archivo", e);
+            throw new RuntimeException("Error reading file", e);
         }
 
         if (corrupted) {
@@ -168,7 +168,7 @@ public class PlayerJsonRepository {
         try (FileWriter writer = new FileWriter(file)) {
             gson.toJson(players, writer);
         } catch (IOException e) {
-            throw new RuntimeException("Error de escritura del archivo", e);
+            throw new RuntimeException("Error writing file", e);
         }
     }
 
@@ -184,7 +184,7 @@ public class PlayerJsonRepository {
             // If the ID is not repeated
             for (Player p : players) {
                 if (p != null && player.getId().equals(p.getId())) {
-                    throw new IllegalArgumentException("Ya existe un jugador con el ID: " + player.getId());
+                    throw new IllegalArgumentException("A player already exists with ID: " + player.getId());
                 }
             }
             if (player.getId() > ids) {
@@ -214,7 +214,7 @@ public class PlayerJsonRepository {
                 continue;
             }
             if (player.getName().equals(p.getName())) {
-                throw new IllegalArgumentException("Ya existe un jugador con el nickname: " + player.getName());
+                throw new IllegalArgumentException("A player already exists with nickname: " + player.getName());
             }
         }
     }
@@ -239,7 +239,7 @@ public class PlayerJsonRepository {
     // Update: replaces the data of an existing player (same id)
     public Player update(Player player) {
         if (player.getId() == null) {
-            throw new IllegalArgumentException("El jugador debe tener un ID para poder actualizarse");
+            throw new IllegalArgumentException("Player must have an ID to be updated");
         }
 
         // Always start from the latest data saved in the file
@@ -256,7 +256,7 @@ public class PlayerJsonRepository {
             }
         }
 
-        throw new NoSuchElementException("No existe ningún jugador con el ID: " + player.getId());
+        throw new NoSuchElementException("No player found with ID: " + player.getId());
     }
 
     // Delete by id
@@ -268,7 +268,7 @@ public class PlayerJsonRepository {
                 .findFirst();
 
         if (target.isEmpty()) {
-            throw new NoSuchElementException("No existe ningún jugador con el ID: " + id);
+            throw new NoSuchElementException("No player found with ID: " + id);
         }
 
         target.get().setActive(false);

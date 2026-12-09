@@ -83,7 +83,7 @@ public class StandingsService {
             printer.flush();
             return writer.toString();
         } catch (IOException e) {
-            throw new UncheckedIOException("Error al generar el CSV de clasificación", e);
+            throw new UncheckedIOException("Error generating standings CSV", e);
         }
     }
 

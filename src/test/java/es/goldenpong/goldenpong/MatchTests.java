@@ -209,7 +209,7 @@ class MatchTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(matchJson(alphaId, betaId, 11, 10)))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().string(containsString("diferencia")));
+                .andExpect(content().string(containsString("margin")));
 
         assertTrue(matchService.getMatches().isEmpty(), "the match must not be stored");
     }

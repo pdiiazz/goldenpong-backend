@@ -61,7 +61,7 @@ class JsonRepositoryCorruptionTests {
     void playerRepositoryRecoversOnStartupAndKeepsBackupInSameFolder() throws IOException {
         Path file = tempDir.resolve("players.json");
         Path backup = tempDir.resolve("players.json.bak");
-        Files.writeString(file, "{json_roto");
+        Files.writeString(file, "{broken_json");
 
         PlayerJsonRepository repo = new PlayerJsonRepository(file.toString());
 
@@ -69,7 +69,7 @@ class JsonRepositoryCorruptionTests {
         assertTrue(Files.exists(file));
         assertEquals("[]", Files.readString(file));
         assertTrue(Files.exists(backup));
-        assertEquals("{json_roto", Files.readString(backup));
+        assertEquals("{broken_json", Files.readString(backup));
     }
 
     @Test
@@ -83,16 +83,16 @@ class JsonRepositoryCorruptionTests {
         assertEquals(2, second.getId());
 
         // First runtime corruption
-        Files.writeString(file, "corrupcion_1");
+        Files.writeString(file, "corruption_1");
         Player afterFirstRecovery = repo.save(new Player("gamma", "pw3"));
 
         assertEquals(1, afterFirstRecovery.getId(), "IDs must restart from 1 after recreating the file");
-        assertEquals("corrupcion_1", Files.readString(backup));
+        assertEquals("corruption_1", Files.readString(backup));
 
         // Second runtime corruption overwrites .bak without creating extra files
-        Files.writeString(file, "corrupcion_2");
+        Files.writeString(file, "corruption_2");
         assertTrue(repo.findAll().isEmpty());
-        assertEquals("corrupcion_2", Files.readString(backup));
+        assertEquals("corruption_2", Files.readString(backup));
         try (var stream = Files.list(tempDir)) {
             List<Path> filesInFolder = stream.toList();
             assertEquals(2, filesInFolder.size(), "only players.json and players.json.bak must exist");

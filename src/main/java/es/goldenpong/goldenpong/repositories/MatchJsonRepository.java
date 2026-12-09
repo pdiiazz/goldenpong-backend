@@ -50,7 +50,7 @@ public class MatchJsonRepository {
                 System.out.println("File created: " + file.getAbsolutePath());
             }
         } catch (IOException e) {
-            throw new RuntimeException("Error de inicialización del archivo", e);
+            throw new RuntimeException("Error initializing file", e);
         }
 
         // Load the already saved matches and calculate the next id
@@ -92,14 +92,14 @@ public class MatchJsonRepository {
         try {
             Files.move(sourcePath, backupPath, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new RuntimeException("Error al respaldar el archivo corrupto " + file.getName(), e);
+            throw new RuntimeException("Error backing up corrupted file " + file.getName(), e);
         }
 
         ids = 0;
         matches = new ArrayList<>();
         writeMatches();
 
-        log.warn("El archivo {} estaba corrupto ({}). Se ha renombrado a {} y se ha creado uno nuevo.",
+        log.warn("File {} was corrupted ({}). It has been renamed to {} and a new one was created.",
                 file.getAbsolutePath(), reason, backupPath.toAbsolutePath());
 
         return new ArrayList<>();
@@ -132,18 +132,18 @@ public class MatchJsonRepository {
                 loadedMatches.add(single);
             } else {
                 corrupted = true;
-                reason = "La raíz del JSON no es un array ni un objeto";
+                reason = "JSON root is neither an array nor an object";
             }
 
             if (!corrupted && !areValidMatches(loadedMatches)) {
                 corrupted = true;
-                reason = "Existen registros nulos o con campos obligatorios incompletos";
+                reason = "Found null records or records with missing required fields";
             }
         } catch (JsonParseException e) {
             corrupted = true;
             reason = e.getMessage();
         } catch (IOException e) {
-            throw new RuntimeException("Error al leer el archivo", e);
+            throw new RuntimeException("Error reading file", e);
         }
 
         if (corrupted) {
@@ -164,7 +164,7 @@ public class MatchJsonRepository {
         try (FileWriter writer = new FileWriter(file)) {
             gson.toJson(matches, writer);
         } catch (IOException e) {
-            throw new RuntimeException("Error de escritura del archivo", e);
+            throw new RuntimeException("Error writing file", e);
         }
     }
 
@@ -180,7 +180,7 @@ public class MatchJsonRepository {
             // If the ID is not repeated
             for (Match m : matches) {
                 if (m != null && match.getId().equals(m.getId())) {
-                    throw new IllegalArgumentException("Ya existe una partida con el ID: " + match.getId());
+                    throw new IllegalArgumentException("A match already exists with ID: " + match.getId());
                 }
             }
             if (match.getId() > ids) {
@@ -213,7 +213,7 @@ public class MatchJsonRepository {
     // Update: replaces the data of an existing match (same id)
     public Match update(Match match) {
         if (match.getId() == null) {
-            throw new IllegalArgumentException("La partida debe tener un ID para poder actualizarse");
+            throw new IllegalArgumentException("Match must have an ID to be updated");
         }
 
         // Always start from the latest data saved in the file
@@ -227,7 +227,7 @@ public class MatchJsonRepository {
             }
         }
 
-        throw new NoSuchElementException("No existe ninguna partida con el ID: " + match.getId());
+        throw new NoSuchElementException("No match found with ID: " + match.getId());
     }
 
     // Delete by id
@@ -239,7 +239,7 @@ public class MatchJsonRepository {
                 .findFirst();
 
         if (target.isEmpty()) {
-            throw new NoSuchElementException("No existe ninguna partida con el ID: " + id);
+            throw new NoSuchElementException("No match found with ID: " + id);
         }
 
         target.get().setActive(false);

@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Pattern;
 public class MatchRequest {
     // Class variables
     @NotBlank
-    @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "La fecha debe tener el formato yyyy-MM-dd")
+    @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "Date must be in yyyy-MM-dd format")
     private String date;
 
     @NotNull
