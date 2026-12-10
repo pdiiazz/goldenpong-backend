@@ -14,7 +14,7 @@
 ## Features
 
 - **Player Management** — Register players with unique nicknames, verify credentials, update profiles, and soft-delete accounts (`active` flag).
-- **Match Recording & Live Stats** — Record 1v1 match results (`11` points, win by `2`) and automatically update player wins, losses, and total points.
+- **Match Recording & Live Stats** — Record 1v1 match results (`7` points, win by `2`) and automatically update player wins, losses, and total points.
 - **CSV Standings Export** — Generate downloadable UTF-8 CSV rankings sorted by **total points** or **games won** using Apache Commons CSV.
 - **Zero-Config Local CORS** — Pre-configured to accept requests from the Vite frontend (`http://localhost:5173` and `http://127.0.0.1:5173`).
 

@@ -78,29 +78,31 @@ class MatchTests {
 
     @Test
     void saveUpdatesPlayerStatistics() {
-        matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 11, 7));
+        matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 4));
 
         Player alpha = playerService.getPlayer(alphaId).orElseThrow();
         Player beta = playerService.getPlayer(betaId).orElseThrow();
 
         assertEquals(1, alpha.getGamesWon());
         assertEquals(0, alpha.getGamesLost());
-        assertEquals(11, alpha.getTotalPoints());
+        assertEquals(7, alpha.getTotalPoints());
         assertEquals(0, beta.getGamesWon());
         assertEquals(1, beta.getGamesLost());
-        assertEquals(7, beta.getTotalPoints());
+        assertEquals(4, beta.getTotalPoints());
     }
 
     @Test
     void saveRejectsScoresThatDoNotEndTheGame() {
         assertThrows(IllegalArgumentException.class,
-                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 7)));
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 6, 6)));
         assertThrows(IllegalArgumentException.class,
-                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 10, 5)));
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 6, 3)));
         assertThrows(IllegalArgumentException.class,
-                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 11, 10)));
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 6)));
         assertThrows(IllegalArgumentException.class,
-                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, -1, 11)));
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 9, 6)));
+        assertThrows(IllegalArgumentException.class,
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, -1, 7)));
 
         assertTrue(matchService.getMatches().isEmpty(), "no match must be stored");
         assertEquals(0, playerService.getPlayer(alphaId).orElseThrow().getTotalPoints());
@@ -109,20 +111,20 @@ class MatchTests {
 
     @Test
     void saveAcceptsWinByTwo() {
-        matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 12, 10));
+        matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 8, 6));
 
         Player alpha = playerService.getPlayer(alphaId).orElseThrow();
         Player beta = playerService.getPlayer(betaId).orElseThrow();
 
         assertEquals(1, alpha.getGamesWon());
-        assertEquals(12, alpha.getTotalPoints());
+        assertEquals(8, alpha.getTotalPoints());
         assertEquals(1, beta.getGamesLost());
-        assertEquals(10, beta.getTotalPoints());
+        assertEquals(6, beta.getTotalPoints());
     }
 
     @Test
     void deleteRevertsStatisticsAndHidesTheMatch() {
-        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 11, 7));
+        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 4));
 
         matchService.deleteMatch(saved.getId());
 
@@ -135,10 +137,10 @@ class MatchTests {
 
     @Test
     void updateRecalculatesStatistics() {
-        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 11, 7));
+        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 4));
 
         // The rematch is won by beta, with the players swapped
-        Match changed = new Match("2026-11-30", betaId, alphaId, 11, 3);
+        Match changed = new Match("2026-11-30", betaId, alphaId, 7, 3);
         changed.setId(saved.getId());
         changed.setActive(saved.getActive());
         matchService.updateMatch(changed);
@@ -151,12 +153,12 @@ class MatchTests {
         assertEquals(3, alpha.getTotalPoints());
         assertEquals(1, beta.getGamesWon());
         assertEquals(0, beta.getGamesLost());
-        assertEquals(11, beta.getTotalPoints());
+        assertEquals(7, beta.getTotalPoints());
     }
 
     @Test
     void saveRejectsUnknownPlayer() {
-        Match invalid = new Match("2026-11-29", alphaId, 999, 11, 7);
+        Match invalid = new Match("2026-11-29", alphaId, 999, 7, 4);
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> matchService.saveMatch(invalid));
@@ -168,7 +170,7 @@ class MatchTests {
 
     @Test
     void saveRejectsSamePlayerTwice() {
-        Match invalid = new Match("2026-11-29", alphaId, alphaId, 11, 7);
+        Match invalid = new Match("2026-11-29", alphaId, alphaId, 7, 4);
 
         assertThrows(IllegalArgumentException.class, () -> matchService.saveMatch(invalid));
 
@@ -181,13 +183,13 @@ class MatchTests {
     void postCreatesMatchAndUpdatesStatistics() throws Exception {
         mockMvc.perform(post("/api/matches")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(matchJson(alphaId, betaId, 11, 7)))
+                        .content(matchJson(alphaId, betaId, 7, 4)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.date").value("2026-11-29"))
                 .andExpect(jsonPath("$.player1_id").value(alphaId))
                 .andExpect(jsonPath("$.player2_id").value(betaId))
-                .andExpect(jsonPath("$.points1").value(11))
-                .andExpect(jsonPath("$.points2").value(7));
+                .andExpect(jsonPath("$.points1").value(7))
+                .andExpect(jsonPath("$.points2").value(4));
 
         assertEquals(1, playerService.getPlayer(alphaId).orElseThrow().getGamesWon());
     }
@@ -196,7 +198,7 @@ class MatchTests {
     void postWithUnknownPlayerAnswersBadRequest() throws Exception {
         mockMvc.perform(post("/api/matches")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(matchJson(alphaId, 999, 11, 7)))
+                        .content(matchJson(alphaId, 999, 7, 4)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("999")));
 
@@ -207,7 +209,7 @@ class MatchTests {
     void postWithUnfinishedScoreAnswersBadRequest() throws Exception {
         mockMvc.perform(post("/api/matches")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(matchJson(alphaId, betaId, 11, 10)))
+                        .content(matchJson(alphaId, betaId, 7, 6)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("margin")));
 
@@ -219,7 +221,7 @@ class MatchTests {
         mockMvc.perform(post("/api/matches")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"date\":\"29-11-2026\",\"player1_id\":" + alphaId
-                                + ",\"player2_id\":" + betaId + ",\"points1\":11,\"points2\":7}"))
+                                + ",\"player2_id\":" + betaId + ",\"points1\":7,\"points2\":4}"))
                 .andExpect(status().isBadRequest());
 
         assertTrue(matchService.getMatches().isEmpty(), "the match must not be stored");
@@ -227,7 +229,7 @@ class MatchTests {
 
     @Test
     void getListsAndFindsMatches() throws Exception {
-        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 11, 7));
+        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 4));
 
         mockMvc.perform(get("/api/matches"))
                 .andExpect(status().isOk())
@@ -240,11 +242,11 @@ class MatchTests {
 
     @Test
     void putUpdatesMatchAndDeleteRemovesIt() throws Exception {
-        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 11, 7));
+        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 4));
 
         mockMvc.perform(put("/api/matches/" + saved.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(matchJson(betaId, alphaId, 11, 3)))
+                        .content(matchJson(betaId, alphaId, 7, 3)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.points2").value(3));
 

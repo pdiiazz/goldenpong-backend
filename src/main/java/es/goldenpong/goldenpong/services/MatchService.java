@@ -11,7 +11,7 @@ import java.util.Optional;
 
 @Service
 public class MatchService {
-    private static final int WINNING_POINTS = 11;
+    private static final int WINNING_POINTS = 7;
     private static final int MIN_WIN_MARGIN = 2;
 
     // Class Variables (Repository)
