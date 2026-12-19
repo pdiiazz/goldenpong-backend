@@ -17,6 +17,7 @@ Cross-session project memory. Keep under ~50 lines: summarize or prune anything 
 - **Plain-text passwords in `password_hash`**: Temporary v1 shortcut while `spring-boot-starter-security` is disabled; `PlayerResponse` already omits the field.
 - **Final E2E testing with Chrome DevTools MCP**: Configured as a project plugin in `.agents/plugins/chrome-devtools/` to verify completed features in a real browser alongside TDD.
 - **Spec-Driven Development (SDD) in English**: `docs/constitution.md` + `sdd` skill + 3 commands (`/feature-start`, `/feature-plan`, `/feature-implement`) enforce spec-first development (`specs/NNN-*/`) and task-by-task TDD with final `chrome-devtools` validation.
+- **Tool-agnostic SDD agents (`.agents/agents/`)**: Added `coordinator.md` (`mode: primary`), `planner.md` (`mode: subagent`), and `implementer.md` (`mode: subagent`) using minimal YAML frontmatter (`name`, `description`, `mode`) and context pointers to existing skills.
 
 ## Lessons and errors to avoid
 
