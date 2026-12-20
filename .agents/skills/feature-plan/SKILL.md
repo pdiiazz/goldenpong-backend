@@ -1,7 +1,6 @@
 ---
 name: feature-plan
 description: Create specs/NNN-slug/plan.md from an approved spec, wait for approval, then split it into specs/NNN-slug/tasks.md.
-disable-model-invocation: true
 ---
 
 Create the technical plan and task breakdown for `specs/$1/` without writing any application code.

@@ -1,7 +1,6 @@
 ---
 name: feature-implement
 description: Implement ONE task (Tn) from specs/NNN-slug/tasks.md with TDD, and run final validation + Chrome DevTools verification when the last task finishes.
-disable-model-invocation: true
 ---
 
 Implement **only** task `$2` from `specs/$1/tasks.md` (or the next unchecked task if `$2` is omitted), following `specs/$1/plan.md`, `docs/constitution.md`, `AGENTS.md`, and the `sdd` and `tdd` skills.

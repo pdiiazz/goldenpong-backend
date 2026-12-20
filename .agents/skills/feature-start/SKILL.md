@@ -1,7 +1,6 @@
 ---
 name: feature-start
 description: Start a new feature — grill requirements, draft specs/NNN-slug/spec.md, run QA review, close gaps, and mark the spec approved.
-disable-model-invocation: true
 ---
 
 Start a new feature (`$ARGUMENTS`) and take it from idea to an approved `spec.md`. Do not write any application code.
