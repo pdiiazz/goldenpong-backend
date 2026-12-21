@@ -1,10 +1,19 @@
 package es.goldenpong.goldenpong.models;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
+@Entity
+@Table(name = "matches")
 public class Match {
 
-    // Default constructor for Gson
+    // Default constructor for JPA and Gson
     public Match() {
     }
 
@@ -19,13 +28,28 @@ public class Match {
     }
 
     // Class variables
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
+
+    @Convert(converter = IsoDateStringConverter.class)
+    @Column(name = "match_date", nullable = false)
     private String date;
+
+    @Column(name = "player1_id", nullable = false)
     private Integer player1_id;
+
+    @Column(name = "player2_id", nullable = false)
     private Integer player2_id;
+
+    @Column(name = "points1", nullable = false)
     private Integer points1;
+
+    @Column(name = "points2", nullable = false)
     private Integer points2;
-    private Boolean active;
+
+    @Column(name = "active", nullable = false)
+    private Boolean active = true;
 
     // Getters
     public Integer getId() {

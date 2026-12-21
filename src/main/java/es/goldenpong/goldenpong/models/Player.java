@@ -1,10 +1,18 @@
 package es.goldenpong.goldenpong.models;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
+@Entity
+@Table(name = "players")
 public class Player {
 
-    // Default constructor for Gson
+    // Default constructor for JPA and Gson
     public Player() {
     }
 
@@ -16,12 +24,26 @@ public class Player {
     }
 
     // Class variables
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
+
+    @Column(name = "name", nullable = false, length = 50)
     private String name;
+
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String password_hash;
-    private Boolean active;
+
+    @Column(name = "active", nullable = false)
+    private Boolean active = true;
+
+    @Column(name = "games_won", nullable = false)
     private Integer games_won = 0;
+
+    @Column(name = "games_lost", nullable = false)
     private Integer games_lost = 0;
+
+    @Column(name = "total_points", nullable = false)
     private Integer total_points = 0;
 
     // Getters
