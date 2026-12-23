@@ -2,14 +2,13 @@ package es.goldenpong.goldenpong;
 
 import es.goldenpong.goldenpong.models.Match;
 import es.goldenpong.goldenpong.models.Player;
-import es.goldenpong.goldenpong.repositories.MatchJsonRepository;
-import es.goldenpong.goldenpong.repositories.PlayerJsonRepository;
+import es.goldenpong.goldenpong.repositories.MatchRepository;
+import es.goldenpong.goldenpong.repositories.PlayerRepository;
 import es.goldenpong.goldenpong.services.MatchService;
 import es.goldenpong.goldenpong.services.PlayerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -17,16 +16,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -36,42 +34,34 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Matches are stored in the file set in "goldenpong.matches-file" and keep the players statistics
- * in sync. The tests use their own files, so the real players.json and matches.json are never used.
+ * Matches and player statistics are persisted atomically in the isolated H2 in-memory relational database.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class MatchTests {
 
     @Autowired
-    private MatchJsonRepository matchRepository;
+    private MatchRepository matchRepository;
 
     @Autowired
-    private PlayerJsonRepository playerRepository;
+    private PlayerRepository playerRepository;
 
     @Autowired
     private MatchService matchService;
 
-    @Autowired
+    @MockitoSpyBean
     private PlayerService playerService;
 
     @Autowired
     private MockMvc mockMvc;
 
-    @Value("${goldenpong.players-file}")
-    private String playersFile;
-
-    @Value("${goldenpong.matches-file}")
-    private String matchesFile;
-
     private Integer alphaId;
     private Integer betaId;
 
     @BeforeEach
-    void givenTwoPlayers() throws IOException {
-        // Every test starts from empty files with two players
-        Files.deleteIfExists(Path.of(playersFile));
-        Files.deleteIfExists(Path.of(matchesFile));
+    void givenTwoPlayers() {
+        matchRepository.deleteAll();
+        playerRepository.deleteAll();
         alphaId = playerRepository.save(new Player("alpha", "pw1")).getId();
         betaId = playerRepository.save(new Player("beta", "pw2")).getId();
     }
@@ -175,6 +165,75 @@ class MatchTests {
         assertThrows(IllegalArgumentException.class, () -> matchService.saveMatch(invalid));
 
         assertTrue(matchService.getMatches().isEmpty(), "the match must not be stored");
+    }
+
+    @Test
+    void saveAndPostRejectImpossibleCalendarDate() throws Exception {
+        assertThrows(IllegalArgumentException.class,
+                () -> matchService.saveMatch(new Match("2026-02-30", alphaId, betaId, 7, 4)));
+
+        mockMvc.perform(post("/api/matches")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-02-30\",\"player1_id\":" + alphaId
+                                + ",\"player2_id\":" + betaId + ",\"points1\":7,\"points2\":4}"))
+                .andExpect(status().isBadRequest());
+
+        assertTrue(matchRepository.findAll().isEmpty(), "no match must be stored");
+        assertEquals(0, playerRepository.findById(alphaId).orElseThrow().getTotalPoints());
+    }
+
+    @Test
+    void historicalMatchRemainsQueryableAndDeletableAfterParticipantSoftDelete() throws Exception {
+        Match saved = matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 4));
+
+        // Soft-delete alpha
+        playerService.deletePlayer(alphaId);
+
+        // Historical match remains queryable
+        mockMvc.perform(get("/api/matches"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(saved.getId()));
+
+        mockMvc.perform(get("/api/matches/" + saved.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.player1_id").value(alphaId));
+
+        // Creating a new match with soft-deleted alpha is rejected with 400
+        mockMvc.perform(post("/api/matches")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(matchJson(alphaId, betaId, 7, 5)))
+                .andExpect(status().isBadRequest());
+
+        // Deleting the historical match succeeds and reverts stats for both players (including inactive alpha)
+        mockMvc.perform(delete("/api/matches/" + saved.getId()))
+                .andExpect(status().isNoContent());
+
+        assertTrue(matchService.getMatches().isEmpty());
+        Player inactiveAlpha = playerService.getPlayerIncludingInactive(alphaId).orElseThrow();
+        Player activeBeta = playerService.getPlayer(betaId).orElseThrow();
+        assertEquals(0, inactiveAlpha.getGamesWon());
+        assertEquals(0, inactiveAlpha.getTotalPoints());
+        assertEquals(0, activeBeta.getGamesLost());
+        assertEquals(0, activeBeta.getTotalPoints());
+    }
+
+    @Test
+    void saveRollsBackMatchAndPlayerStatsWhenStatsUpdateFails() {
+        // First player stats update succeeds; second throws -> entire transaction must roll back
+        doCallRealMethod()
+                .doThrow(new RuntimeException("Simulated DB failure"))
+                .when(playerService).updatePlayerStats(any(Player.class));
+
+        assertThrows(RuntimeException.class,
+                () -> matchService.saveMatch(new Match("2026-11-29", alphaId, betaId, 7, 4)));
+
+        assertTrue(matchRepository.findAll().isEmpty(), "match insert must be rolled back");
+        Player alpha = playerRepository.findById(alphaId).orElseThrow();
+        Player beta = playerRepository.findById(betaId).orElseThrow();
+        assertEquals(0, alpha.getGamesWon(), "first player stats update must be rolled back");
+        assertEquals(0, alpha.getTotalPoints());
+        assertEquals(0, beta.getGamesLost());
+        assertEquals(0, beta.getTotalPoints());
     }
 
     // --- HTTP layer ---
