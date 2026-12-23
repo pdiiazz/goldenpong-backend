@@ -1,12 +1,12 @@
 package es.goldenpong.goldenpong;
 
 import es.goldenpong.goldenpong.models.Player;
-import es.goldenpong.goldenpong.repositories.PlayerJsonRepository;
+import es.goldenpong.goldenpong.repositories.MatchRepository;
+import es.goldenpong.goldenpong.repositories.PlayerRepository;
 import es.goldenpong.goldenpong.services.StandingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -14,10 +14,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,8 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * CSV standings are built from the statistics stored in the players file.
- * The tests use their own file (see src/test/resources), so the real players.json is never touched.
+ * CSV standings are built from active players stored in the isolated H2 in-memory relational database.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -39,7 +34,10 @@ class StandingsTests {
     private static final String WINS_HEADER = "position,name,games_won,games_lost";
 
     @Autowired
-    private PlayerJsonRepository repository;
+    private MatchRepository matchRepository;
+
+    @Autowired
+    private PlayerRepository repository;
 
     @Autowired
     private StandingsService standingsService;
@@ -47,12 +45,10 @@ class StandingsTests {
     @Autowired
     private MockMvc mockMvc;
 
-    @Value("${goldenpong.players-file}")
-    private String playersFile;
-
     @BeforeEach
-    void emptyPlayers() throws IOException {
-        Files.deleteIfExists(Path.of(playersFile));
+    void emptyPlayers() {
+        matchRepository.deleteAll();
+        repository.deleteAll();
     }
 
     @Test
@@ -155,10 +151,24 @@ class StandingsTests {
     // --- HTTP layer ---
 
     @Test
+    void inactivePlayersAreExcludedFromStandings() {
+        save("alpha", 30, 5, 0);
+        Player inactive = new Player("ghost", "pw");
+        inactive.setTotalPoints(99);
+        inactive.setGamesWon(10);
+        inactive.setActive(false);
+        repository.save(inactive);
+
+        String csv = standingsService.pointsCsv();
+        assertFalse(csv.startsWith("\uFEFF"), "CSV must be UTF-8 without BOM");
+        assertEquals(POINTS_HEADER + "\r\n1,alpha,30\r\n", csv);
+    }
+
+    @Test
     void pointsEndpointDownloadsCsvAttachment() throws Exception {
         save("alpha", 30, 5, 0);
 
-        mockMvc.perform(get("/api/standings/points.csv"))
+        mockMvc.perform(get("/api/standings/points"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", containsString("text/csv")))
                 .andExpect(header().string("Content-Disposition", containsString("attachment")))
@@ -170,7 +180,7 @@ class StandingsTests {
     void winsEndpointDownloadsCsvAttachment() throws Exception {
         save("alpha", 30, 5, 0);
 
-        mockMvc.perform(get("/api/standings/wins.csv"))
+        mockMvc.perform(get("/api/standings/wins"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", containsString("text/csv")))
                 .andExpect(header().string("Content-Disposition", containsString("attachment")))
@@ -180,7 +190,7 @@ class StandingsTests {
 
     @Test
     void emptyEndpointAnswersHeaderOnlyWithOk() throws Exception {
-        mockMvc.perform(get("/api/standings/points.csv"))
+        mockMvc.perform(get("/api/standings/points"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(POINTS_HEADER + "\r\n"));
     }
