@@ -1,32 +1,49 @@
 ---
 name: sdd
-description: Use whenever working with Spec-Driven Development in this project (docs/constitution.md or anything under specs/) — drafting, reviewing, or changing specs, plans, and tasks, or implementing and validating spec requirements.
+description: Single source of truth for Spec-Driven Development in goldenpong-api (docs/constitution.md and specs/NNN-slug/). Defines lifecycle, templates, approval/GO gates, two-axis review, and local commit rules.
 ---
 
 # Spec-Driven Development (SDD)
 
-Single source of truth for SDD in `goldenpong-api`. All specs, plans, tasks, code, comments, logs, and tests are written in **English**.
+Authoritative reference for SDD in `goldenpong-api`. All specs, plans, tasks, code, comments, logs, and tests are written in **English**. Other SDD skills and agents point here rather than repeating these rules.
 
 ## Lifecycle
 
-`Constitution → Spec → Clarification (QA) → Plan → Tasks → Implementation → Validation → Change (loop to Spec)`
+`Constitution → Spec → QA → Plan → Tasks → Implement (Tn) → Code Review → Human GO/NO GO → Local Commit → (repeat) → Final Validation`
 
-- **Gate every phase**: wait for explicit user approval before moving to the next phase.
-- **Spec is authoritative**: implement only what is in `spec.md`. If a decision is missing, stop and ask.
+- **Folder layout**: `specs/NNN-<slug>/{spec,plan,tasks}.md` (sequential `001`, `002`, ...).
+- **Spec is authoritative**: implement only what is in `spec.md`; if a decision is missing, stop and ask.
 - **Spec-first changes**: any requirement change updates `spec.md` first, then `plan.md` and `tasks.md`, and code last.
-- **Folder layout**: each feature lives in `specs/NNN-<slug>/` with `spec.md`, `plan.md`, and `tasks.md`.
-- **Session memory**: update `MEMORY.md` at the end of each completed phase.
+- **Session memory**: update `MEMORY.md` when a phase or task closes.
+- **Status checks**: report current phase, `spec.md` status, completed/pending tasks (`x of y`), and the next `/feature-*` command without editing files.
+
+## Approval Gates & Local Commit Contract
+
+- **Phase gates**: wait for explicit user approval after Spec QA (`Status: approved`), after `plan.md`, and after `tasks.md`. No git commit is created at these gates.
+- **Per-task `GO / NO GO` gate**:
+  1. Implement **one** task `Tn` via the `tdd` skill (vertical slices, public seams, red → green) and leave all changes **uncommitted**.
+  2. Run the `code-review` skill (two-axis Standards + Spec review in fresh parallel subagents against `HEAD` + untracked files) **outside** the implementer's context.
+  3. Present test results and both review axes to the user and wait for explicit **`GO`** or **`NO GO`**.
+  4. On **`NO GO`**: fix in the same working tree, re-run `./gradlew test` and `code-review`, and ask again.
+  5. On **`GO`**: create a **local** Conventional Commit in English:
+     `<type>(<NNN-slug>): Tn <descriptive summary>`
+     Allowed types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
+- **Commit contents**:
+  - `T1`: code, tests, `specs/<NNN-slug>/{spec,plan,tasks}.md`, and `MEMORY.md`.
+  - `T2..T(n-1)`: code, tests, `specs/<NNN-slug>/tasks.md`, and `MEMORY.md`.
+  - `T_last`: run Final Validation (`FR-x` traceability + `chrome-devtools` MCP E2E) before the single final `GO / NO GO`; on `GO`, set `Status: implemented` in `spec.md`, update `MEMORY.md`, and include everything in `T_last`'s commit.
+- **Hard guardrails**: **NEVER run `git push`** (local commits only). Never stage or modify runtime files (`players.json`, `matches.json`, `*.bak`).
 
 ## Spec Template (`specs/NNN-<slug>/spec.md`)
 
-Describe **WHAT** and **WHY** only. Keep stack details, architecture, and file names out of `spec.md`.
+Describe **WHAT** and **WHY** only (no stack, architecture, or file names). Every `FR-x` must be objectively verifiable (exact HTTP codes/behaviors, measurable outcomes).
 
 ```markdown
 # Spec NNN — <Feature Name>
 Status: draft | approved | implemented
 
 ## Context & Goal
-<What problem this solves and why it matters. One paragraph.>
+<One paragraph: problem solved and why it matters.>
 
 ## Users / Actors
 <Who uses this feature.>
@@ -35,7 +52,7 @@ Status: draft | approved | implemented
 - US-1: As a <role>, I want <action> so that <benefit>.
 
 ## Definitions
-<Include only when domain terms could be interpreted in more than one way.>
+<Only when domain terms could be interpreted in more than one way.>
 
 ## Functional Requirements (EARS)
 - FR-1: WHEN <event>, THE SYSTEM SHALL <verifiable response>.
@@ -44,31 +61,29 @@ Status: draft | approved | implemented
 - FR-4: THE SYSTEM SHALL <ubiquitous behavior>.
 
 ## Non-Functional Requirements
-<Only what applies: performance, security, compatibility, wire format, etc.>
+<Only what applies: performance, security, compatibility, wire format.>
 
 ## Edge Cases
-<Empty inputs, duplicates, corrupted data, boundaries, inactive records, etc.>
+<Empty inputs, duplicates, corrupted data, boundaries, inactive records.>
 
 ## Out of Scope
-<What is explicitly excluded from this iteration.>
+<Explicitly excluded from this iteration.>
 
 ## Completion Criteria
-<E.g., every FR covered by passing tests + manual/E2E verification of main flow.>
+<Every FR covered by passing tests + E2E verification of main flow.>
 
 ## Open Questions
 - [NEEDS CLARIFICATION] <question>
 ```
 
-Every `FR-x` must be objectively verifiable (measurable outcomes, exact HTTP status codes/behaviors, no vague words like "fast" or "clean").
-
 ## Plan Format (`specs/NNN-<slug>/plan.md`)
 
 - **Files & layer responsibilities**: exact files to create/modify following `Controller → Service → Repository` and `docs/constitution.md`.
-- **Contracts & domain rules**: request DTOs (`@Valid`, `http/requests`), response DTOs (`http/responses`, `snake_case`, never `password_hash`), validation rules, and error mapping (`IllegalArgumentException` → `400`, `NoSuchElementException` → `404`).
+- **Contracts & domain rules**: `@Valid` request DTOs, `snake_case` response DTOs (never `password_hash`), validation rules, and `400`/`404` mapping.
 - **Algorithms / flow**: concise pseudocode for non-trivial logic.
-- **Technical decisions**: key choices with the rejected alternative and rationale.
-- **Test strategy**: service + MockMvc tests using isolated `build/test-*.json` files via `./gradlew test`, plus `chrome-devtools` MCP E2E checks when applicable.
-- **Traceability**: map every section to the `FR-x` requirements it satisfies.
+- **Technical decisions**: key choices with rejected alternatives and rationale.
+- **Test strategy**: isolated service + MockMvc tests via `./gradlew test` (per `AGENTS.md`), plus `chrome-devtools` MCP E2E checks when applicable.
+- **Traceability**: map every section to the `FR-x` IDs it satisfies.
 
 ## Tasks Format (`specs/NNN-<slug>/tasks.md`)
 
@@ -77,12 +92,4 @@ Every `FR-x` must be objectively verifiable (measurable outcomes, exact HTTP sta
   - Done when: <verifiable check>.
 ```
 
-- Order tasks by dependency; size each to max 20–30 minutes.
-- Keep to **at most 10 tasks**; if more are needed, propose splitting the spec.
-
-## Implementation, Validation & Changes
-
-- **Workflow commands**: `/feature-start` (grilling + `spec.md` + QA → `approved`), `/feature-plan` (`plan.md` → approval → `tasks.md`), `/feature-implement` (one TDD task at a time, plus final validation + `chrome-devtools` MCP when the last task finishes).
-- **One task at a time**: invoke the `tdd` skill — write failing service/MockMvc tests first (red), write minimal code to pass (green), run `./gradlew test`, check off `Tn` in `tasks.md`, and **STOP** while tasks remain.
-- **Requirement changes**: when the user asks to change a requirement mid-feature or later, update `spec.md` first (EARS, edge cases, out of scope), list impacted sections in `plan.md` and `tasks.md`, show the diff, and wait for approval before touching code.
-- **Status checks**: when asked for spec status, report the current phase, `spec.md` status, completed/pending tasks (`x of y`), and the exact next `/feature-*` command without editing any file.
+- Dependency-ordered, max 20–30 minutes per task, **at most 10 tasks** (propose splitting the spec if more are needed).

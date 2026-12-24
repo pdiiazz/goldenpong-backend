@@ -47,8 +47,8 @@ Spring Boot REST API for the Golden Pong 1v1 arcade table tennis app. Manages pl
 
 ## How to work
 
-- Follow the `sdd` skill for all new features and spec changes (`specs/NNN-*/{spec,plan,tasks}.md` in English) using the 3-step workflow: `/feature-start` (grilling + spec + QA → approved), `/feature-plan` (`plan.md` → `tasks.md`), and `/feature-implement` (one TDD task at a time, with final `./gradlew test` + `chrome-devtools` validation on the last task).
-- Use `.agents/agents/` (`coordinator.md` primary orchestrator, `planner.md` spec/plan subagent, `implementer.md` TDD + self-review subagent) only for large, multi-phase features; for small or isolated tasks, invoke the skills directly (`tdd`, `grilling`, `code-review`, `/feature-*`).
+- Follow the `sdd` skill (single source of truth for SDD gates, templates, and local commits) using the 3-step workflow: `/feature-start`, `/feature-plan`, and `/feature-implement` (one uncommitted TDD task → separate two-axis `code-review` → human `GO / NO GO` → local Conventional Commit, never `git push`, plus E2E validation on `T_last`).
+- Use `.agents/agents/` (`coordinator.md` primary orchestrator + grilling + two-axis `code-review` + local commits on `GO`, `spec-writer.md` spec + QA, `planner.md` plan + tasks, `implementer.md` TDD only) for large, multi-phase features; reuse active subagents via `send_message` on QA/review/`NO GO` loops. For small or isolated tasks, invoke skills directly (`tdd`, `grilling`, `code-review`, `/feature-*`).
 - Use the `grilling` skill during spec clarification to stress-test requirements and edge cases before planning.
 - When implementing behavior or fixing bugs, follow the `tdd` skill (red-green-refactor) covering both service logic and MockMvc HTTP endpoints.
 - After finishing a feature (in addition to TDD), run final end-to-end verification with the `chrome-devtools` MCP server (`.agents/plugins/chrome-devtools/`) against the running app (`:8080` API and `:5173` frontend when applicable).
