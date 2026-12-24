@@ -5,7 +5,7 @@ Cross-session project memory. Keep under ~50 lines: summarize or prune anything 
 ## Current state
 
 - **v1 working on `main`**: REST API for players (`/api/players`), matches (`/api/matches`), and CSV standings (`/api/standings/{points,wins}`), with dev CORS for `goldenpong-frontend` (`:5173`).
-- **Storage**: Active persistence uses Gson JSON files in the repo root (`players.json`, `matches.json`). Tests use isolated `build/test-*.json` files without Docker.
+- **Storage**: Active runtime persistence uses MariaDB 11 (`compose.yaml`, JPA/Hibernate + Flyway `V1__init_schema.sql`). Automated tests use isolated H2 (`MODE=MariaDB`) without Docker; dormant legacy JSON repos live in `repositories/legacy/` and are tested in isolation against `build/test-legacy-*.json`.
 - **Recent changes**: Match winning score changed from 11 to 7 (`b1b499e`), all messages/comments/tests translated to English (`eb924c5`), optional password on `PUT /api/players/{id}` (`5227ff5`), and `.bak` recovery for corrupted JSON files (`14f07d5`).
 
 ## Decisions (and why)
@@ -17,14 +17,13 @@ Cross-session project memory. Keep under ~50 lines: summarize or prune anything 
 - **Plain-text passwords in `password_hash`**: Temporary v1 shortcut while `spring-boot-starter-security` is disabled; `PlayerResponse` already omits the field.
 - **Final E2E testing with Chrome DevTools MCP**: Configured as a project plugin in `.agents/plugins/chrome-devtools/` to verify completed features in a real browser alongside TDD.
 - **Spec-Driven Development (SDD) in English**: `docs/constitution.md` + `sdd` skill + 3 commands (`/feature-start`, `/feature-plan`, `/feature-implement`) enforce spec-first development (`specs/NNN-*/`) and task-by-task TDD with final `chrome-devtools` validation.
-- **Tool-agnostic SDD agents (`.agents/agents/`)**: Added `coordinator.md` (`mode: primary`), `planner.md` (`mode: subagent`), and `implementer.md` (`mode: subagent`) using minimal YAML frontmatter (`name`, `description`, `mode`) and context pointers to existing skills.
+- **Spec `001-mariadb-persistence` implemented**: MariaDB 11 relational persistence (JPA/Hibernate + Flyway `V1__init_schema.sql` + standardized `compose.yaml`), dormant unused JSON repositories in `repositories/legacy/` with isolated tests, atomic `@Transactional` match+stats updates, trimmed lowercase active nicknames, strict `yyyy-MM-dd` calendar date validation, and `DELETE /api/matches/{id}` allowed even when a participant is inactive. H2 (`MODE=MariaDB`) runs `./gradlew test` without Docker; `docs/constitution.md` Principle 4 updated.
 
 ## Lessons and errors to avoid
 
-- **Standings route mismatch**: `StandingsController` maps `/api/standings/points` and `/api/standings/wins`, while `StandingsTests` requests `/api/standings/points.csv` and `/api/standings/wins.csv` — check this before touching standings endpoints.
-- **Test cleanup**: Always clean up `build/test-*.json` and any `.bak` files in `@BeforeEach`/`@AfterEach` so corruption recovery and static `ids` counters do not leak across tests.
+- **Test cleanup**: Clean `matchRepository.deleteAll()` before `playerRepository.deleteAll()` in `@BeforeEach` (FK constraint on H2 `DB_CLOSE_DELAY=-1`), and clean `build/test-legacy-*.json` + `.bak` + reset static `ids = 0` in `LegacyJsonRepositoryTests`.
 
 ## Next steps
 
-- Migrate persistence from JSON repositories to MariaDB with Spring Data JPA and Flyway migrations (`src/main/resources/db`).
+- Commit `001-mariadb-persistence` changes when ready (`git status` verified clean of `players.json`, `matches.json`, and `*.bak`).
 - Enable Spring Security and hash passwords properly instead of storing plain text.

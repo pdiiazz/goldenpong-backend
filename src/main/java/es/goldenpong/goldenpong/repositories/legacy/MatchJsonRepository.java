@@ -1,4 +1,4 @@
-package es.goldenpong.goldenpong.repositories;
+package es.goldenpong.goldenpong.repositories.legacy;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -8,8 +8,6 @@ import com.google.gson.reflect.TypeToken;
 import es.goldenpong.goldenpong.models.Match;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Repository;
 
 import java.io.File;
 import java.io.FileReader;
@@ -24,36 +22,34 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
-@Repository
 public class MatchJsonRepository {
     private static final Logger log = LoggerFactory.getLogger(MatchJsonRepository.class);
 
-    // Class Variables
-    private final Gson gson = new Gson(); // Serializer
-    private final File file; // File
+    private final Gson gson = new Gson();
+    private final File file;
 
-    private final Type listType = new TypeToken<ArrayList<Match>>(){}.getType(); // Necessary to deserialize
-    public static Integer ids = 0; // Dynamic ID, belongs to the Class
-    private List<Match> matches = new ArrayList<>(); // List of matches
+    private final Type listType = new TypeToken<ArrayList<Match>>(){}.getType();
+    public static Integer ids = 0;
+    private List<Match> matches = new ArrayList<>();
 
-    // Init settings, runs only when the repository is created.
-    public MatchJsonRepository(@Value("${goldenpong.matches-file:matches.json}") String filePath) {
+    public MatchJsonRepository(String filePath) {
         this.file = new File(filePath);
         init();
     }
 
-    // Methods
     public void init() {
-        // File creations
         try {
+            File parent = file.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
             if (!file.exists() && file.createNewFile()) {
-                System.out.println("File created: " + file.getAbsolutePath());
+                log.debug("File created: {}", file.getAbsolutePath());
             }
         } catch (IOException e) {
             throw new RuntimeException("Error initializing file", e);
         }
 
-        // Load the already saved matches and calculate the next id
         ids = 0;
         matches = readMatches();
         for (Match m : matches) {
@@ -105,7 +101,6 @@ public class MatchJsonRepository {
         return new ArrayList<>();
     }
 
-    // Read: returns the matches from the file (empty file or no array yet = empty list)
     private List<Match> readMatches() {
         if (!file.exists() || file.length() == 0) {
             return new ArrayList<>();
@@ -127,7 +122,6 @@ public class MatchJsonRepository {
                     loadedMatches = existingMatches;
                 }
             } else if (element.isJsonObject()) {
-                // A single object instead of an array treated as a list with one match
                 Match single = gson.fromJson(element, Match.class);
                 loadedMatches.add(single);
             } else {
@@ -159,7 +153,6 @@ public class MatchJsonRepository {
         return loadedMatches;
     }
 
-    // Write
     private void writeMatches() {
         try (FileWriter writer = new FileWriter(file)) {
             gson.toJson(matches, writer);
@@ -168,16 +161,12 @@ public class MatchJsonRepository {
         }
     }
 
-    // Save
     public Match save(Match match) {
-        // Always start from the latest data saved in the file
         matches = readMatches();
 
         if (match.getId() == null) {
-            // New id: next after the highest existing one
             match.setId(++ids);
         } else {
-            // If the ID is not repeated
             for (Match m : matches) {
                 if (m != null && match.getId().equals(m.getId())) {
                     throw new IllegalArgumentException("A match already exists with ID: " + match.getId());
@@ -193,16 +182,13 @@ public class MatchJsonRepository {
         return match;
     }
 
-    // Find all: returns every match saved in the file
     public List<Match> findAll() {
-        // Always start from the latest data saved in the file
         matches = readMatches();
         return matches.stream()
                 .filter(this::isActive)
                 .toList();
     }
 
-    // Find by id: empty Optional when the match does not exist
     public Optional<Match> findById(Integer id) {
         matches = readMatches();
         return matches.stream()
@@ -210,13 +196,11 @@ public class MatchJsonRepository {
                 .findFirst();
     }
 
-    // Update: replaces the data of an existing match (same id)
     public Match update(Match match) {
         if (match.getId() == null) {
             throw new IllegalArgumentException("Match must have an ID to be updated");
         }
 
-        // Always start from the latest data saved in the file
         matches = readMatches();
 
         for (int i = 0; i < matches.size(); i++) {
@@ -230,7 +214,6 @@ public class MatchJsonRepository {
         throw new NoSuchElementException("No match found with ID: " + match.getId());
     }
 
-    // Delete by id
     public void deleteById(Integer id) {
         matches = readMatches();
 
@@ -243,7 +226,6 @@ public class MatchJsonRepository {
         }
 
         target.get().setActive(false);
-
         writeMatches();
     }
 }
